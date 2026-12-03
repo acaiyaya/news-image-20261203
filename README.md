@@ -10,7 +10,7 @@ A 1024 × 1024 broadsheet covering the war in Ukraine, Kim Jong-un’s China vis
 
 ![The World in One Day broadsheet](entry.png)
 
-[CONTENT.md](CONTENT.md) gives the full briefs, dates, sources and schedule. The front page retains earlier reporting as dated context.
+[CONTENT.md](CONTENT.md) gives the full briefs, earlier reporting dates, sources and schedule. The front page uses a single edition date.
 
 ## Run it
 

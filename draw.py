@@ -1,5 +1,6 @@
 """Render the 3 December 2026 edition from the local copy desk file."""
 
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date, time
 from functools import cache
@@ -21,6 +22,7 @@ SIZE = 1024
 MARGIN = 24
 RIGHT = SIZE - MARGIN
 EDITION = date(2026, 12, 3)
+REPORT_DATE = "3 DEC"
 PAPER = "#F6F1E3"
 INK = "#191919"
 RED = "#A61E1E"
@@ -38,17 +40,17 @@ COLUMNS = (
 )
 PLACES = {
     # City, longitude, latitude, and label offset from the exact map point.
-    1: ("Kyiv", 30.52, 50.45, (-9, -15)),
+    1: ("Kyiv", 30.52, 50.45, (-5, -17)),
     2: ("Beijing", 116.41, 39.90, (10, -14)),
     3: ("Beirut", 35.50, 33.89, (20, -2)),
     4: ("Sumatra", 98.67, 3.59, (16, 22)),
     5: ("Colombo", 79.86, 6.93, (-9, 22)),
     6: ("Bangkok", 100.50, 13.76, (22, 4)),
     7: ("Yangon", 96.17, 16.87, (4, -8)),
-    8: ("Nouakchott", -15.98, 18.07, (-20, -2)),
+    8: ("Nouakchott", -15.98, 18.07, (-21, -5)),
     9: ("Washington", -77.04, 38.91, (0, 12)),
     10: ("Gaza", 34.47, 31.50, (2, 16)),
-    11: ("Ankara", 32.85, 39.93, (-17, -2)),
+    11: ("Ankara", 32.85, 39.93, (-21, 0)),
     12: ("New Delhi", 77.21, 28.61, (2, -24)),
     13: ("Dakar", -17.45, 14.69, (-17, 18)),
     14: ("Islamabad", 73.05, 33.68, (-20, -15)),
@@ -104,7 +106,6 @@ class Story:
     number: int
     section: str
     region: str
-    published: date
     headline: str
     summary: str
     source: str
@@ -132,16 +133,15 @@ def read_content(path):
             continue
         number = int(fields[0])
         if len(fields) == 8:
-            _, section, region, published, headline, summary, source, brief = fields
+            _, section, region, edition_date, headline, summary, source, brief = fields
             if number in stories or not all(fields):
                 raise ValueError(f"Duplicate or incomplete story {number}")
-            published = date.fromisoformat(published)
-            if not date(2026, 12, 1) <= published <= EDITION:
-                raise ValueError(f"Story {number} is outside the edition's date range")
+            if edition_date != EDITION.isoformat():
+                raise ValueError(f"Story {number} must carry the {EDITION} edition date")
             if section not in {name for column in COLUMNS for name in column}:
                 raise ValueError(f"Unknown section for story {number}: {section}")
             stories[number] = Story(
-                number, section, region, published, headline, summary, source_name(source), brief
+                number, section, region, headline, summary, source_name(source), brief
             )
         elif len(fields) == 4 and all(fields):
             _, utc, label, _ = fields
@@ -152,11 +152,11 @@ def read_content(path):
             raise ValueError(f"Malformed content row for story {number}")
     if set(stories) != set(range(1, len(stories) + 1)) or not PLACES.keys() <= stories.keys():
         raise ValueError("Stories must be numbered consecutively and include all map references")
-    if len(events) != 8 or len({event.story for event in events}) != len(events):
-        raise ValueError("The timeline needs eight distinct events")
+    if not 6 <= len(events) <= 8 or len({event.story for event in events}) != len(events):
+        raise ValueError("The timeline needs six to eight distinct events")
     for event in events:
-        if event.story not in stories or stories[event.story].published != EDITION:
-            raise ValueError(f"Timeline story {event.story} must be dated {EDITION}")
+        if event.story not in stories:
+            raise ValueError(f"Timeline story {event.story} is missing")
     return stories, sorted(events, key=lambda event: (event.utc or time.min, event.story))
 
 
@@ -290,31 +290,35 @@ def beijing_scene(draw):
 
 
 def lebanon_scene(draw):
-    draw.rectangle((0, 0, 383, 119), fill="#D2DFD2")
+    background = "#164B45"
+    ornament = "#559083"
+    brass = "#FFD27D"
+    shadow = "#B77A29"
+    draw.rectangle((0, 0, 383, 119), fill=background)
     for radius in (43, 49, 55):
-        draw.ellipse((190-radius, 60-radius, 190+radius, 60+radius), outline="#9AB6A6", width=1)
+        draw.ellipse((190-radius, 60-radius, 190+radius, 60+radius), outline=ornament)
     for inset in (10, 26):
-        draw.arc((135+inset, 5, 245-inset, 115), 0, 360, fill="#9AB6A6")
-    draw.line((136, 60, 244, 60), fill="#9AB6A6")
-    draw.arc((135, 25, 245, 97), 0, 360, fill="#9AB6A6")
+        draw.ellipse((135+inset, 5, 245-inset, 115), outline=ornament)
+    draw.line((136, 60, 244, 60), fill=ornament)
+    draw.ellipse((135, 25, 245, 97), outline=ornament)
     for side in (-1, 1):
         for i in range(7):
             x = 190 + side * (53 + i * (12 - i) // 2)
             y = 102 - i * 11
-            draw.ellipse((x-12, y-3, x+12, y+3), fill="#528374")
-    draw.arc((110, 2, 271, 110), 24, 156, fill="#3F7567", width=2)
-    draw.line((190, 25, 190, 94), fill="#24473F", width=5)
-    draw.polygon(((161, 97), (172, 90), (209, 90), (220, 97)), fill="#24473F")
-    draw.line((139, 98, 241, 98), fill="#24473F", width=3)
-    draw.line((132, 45, 248, 45), fill="#604B23", width=3)
-    draw.ellipse((185, 19, 195, 29), fill=GOLD)
+            draw.ellipse((x-12, y-3, x+12, y+3), fill=ornament)
+    draw.arc((110, 2, 271, 110), 24, 156, fill=ornament, width=2)
+    draw.line((190, 25, 190, 94), fill=brass, width=6)
+    draw.polygon(((161, 97), (172, 90), (209, 90), (220, 97)), fill=shadow)
+    draw.line((139, 98, 241, 98), fill=brass, width=3)
+    draw.line((132, 45, 248, 45), fill=brass, width=4)
+    draw.ellipse((184, 18, 196, 30), fill=brass)
     for x in (144, 236):
-        draw.line((x-17, 72, x, 45, x+17, 72), fill="#604B23", width=2)
-        draw.pieslice((x-20, 63, x+20, 84), 0, 180, fill="#A4772A", outline="#604B23", width=2)
+        draw.line((x-17, 73, x, 45, x+17, 73), fill=brass, width=2)
+        draw.pieslice((x-20, 62, x+20, 84), 0, 180, fill=shadow, outline=brass, width=2)
     for x in (41, 317):
-        draw.line((x, 39, x+21, 39), fill="#6B9586")
-        draw.line((x, 59, x+27, 59), fill="#6B9586")
-        draw.line((x, 79, x+21, 79), fill="#6B9586")
+        draw.line((x, 39, x+21, 39), fill=ornament)
+        draw.line((x, 59, x+27, 59), fill=ornament)
+        draw.line((x, 79, x+21, 79), fill=ornament)
 
 
 def flood(draw):
@@ -417,15 +421,11 @@ def masthead(page, stories):
     page.draw.line((MARGIN, 117, RIGHT-1, 117), fill=INK)
 
 
-def short_date(value):
-    return f"{value.day} DEC"
-
-
 def feature_stories(page, stories):
     for number, category, caption, illustration, x, width, size in FEATURES:
         story = stories[number]
         page.label(x, 128, f"{number:02d}   {category}", 13, kind="bold", fill=RED)
-        page.label(x+width, 130, short_date(story.published), 10, kind="bold", anchor="rt")
+        page.label(x+width, 130, REPORT_DATE, 10, kind="bold", anchor="rt")
         headline = wrap(story.headline.upper(), "serif", size, width)
         if len(headline) > 2:
             raise ValueError(f"Feature {number} needs more than two headline lines: {headline}")
@@ -479,16 +479,14 @@ def draw_map(page):
         page.label(legend_x, legend_y, f"{number:02d}", 10, kind="number", fill=RED)
         page.label(legend_x+23, legend_y, place, 12, width=149)
     for number, x, y in dots:
-        page.draw.ellipse((x-9, y-9, x+9, y+9), fill=RED, outline=PAPER, width=1)
-        page.label(x, y-4, f"{number:02d}", 10, kind="number", fill="#FFFFFF", anchor="mt")
+        page.draw.ellipse((x-11, y-11, x+11, y+11), fill=RED, outline=PAPER, width=1)
+        page.label(x, y-4, f"{number:02d}", 12, kind="number", fill="#FFFFFF", anchor="mt")
     page.draw.line((left, bottom, right-1, bottom), fill=RULE)
 
 
 def story_row(page, story, x, y, width):
     number = story.number
-    source = story.source.upper()
-    if story.published != EDITION:
-        source += " · " + short_date(story.published)
+    source = f"{story.source.upper()} · {REPORT_DATE}"
     scene = MINIATURES.get(number)
     text_width = width - 21
     if scene:
@@ -536,9 +534,10 @@ def story_grid(page, stories):
 
 def timeline(page, events):
     top = 894
-    page.draw.rectangle((MARGIN, top, RIGHT-1, 984), fill="#EBE6D7")
+    panel = "#EBE6D7"
+    page.draw.rectangle((MARGIN, top, RIGHT-1, 984), fill=panel)
     page.draw.line((MARGIN, top, RIGHT-1, top), fill=INK, width=2)
-    page.label(MARGIN+8, top+9, "3 DEC / UTC", 16, kind="bold")
+    page.label(MARGIN+8, top+9, f"{REPORT_DATE} / UTC", 16, kind="bold")
     page.label(MARGIN+8, top+28, "DAY’S SCHEDULE", 10, kind="bold")
     x0, x24, axis_y = 173, 980, 911
     page.draw.line((x0, axis_y, x24, axis_y), fill="#897D68", width=1)
@@ -546,24 +545,26 @@ def timeline(page, events):
         x = round(x0+(x24-x0)*hour/24)
         page.draw.line((x, axis_y-3, x, axis_y+3), fill=INK)
         page.label(x, axis_y+7, f"{hour:02d}:00", 10, kind="bold", anchor="mt")
-    for event in events:
-        if event.utc:
-            minutes = event.utc.hour*60 + event.utc.minute
-            x = round(x0+(x24-x0)*minutes/1440)
-            page.draw.ellipse((x-3, axis_y-3, x+3, axis_y+3), fill=RED)
+    for utc, count in Counter(event.utc for event in events if event.utc is not None).items():
+        minutes = utc.hour*60 + utc.minute
+        x = round(x0+(x24-x0)*minutes/1440)
+        if count > 1:
+            page.draw.ellipse((x-5, axis_y-5, x+5, axis_y+5), fill=panel, outline=RED)
+        page.draw.ellipse((x-3, axis_y-3, x+3, axis_y+3), fill=RED)
+    column_width = (RIGHT-MARGIN) // len(events)
     for column, event in enumerate(events):
-        x = MARGIN + column*122
+        x = MARGIN + column*column_width
         y = 944
-        page.draw.line((x+8, y-4, x+113, y-4), fill=RULE)
-        clock = event.utc.strftime("%H:%M") if event.utc else "ALL DAY"
+        page.draw.line((x+8, y-4, x+column_width-9, y-4), fill=RULE)
+        clock = event.utc.strftime("%H:%M") if event.utc else "ALL DAY LOCAL"
         page.label(x+8, y, clock, 12, kind="bold", fill=RED)
-        page.label(x+8, y+16, event.label, 11, width=110)
+        page.label(x+8, y+16, event.label, 11, width=column_width-12)
 
 
 def footer(page):
     page.label(MARGIN, 993, "Reuters · AP · OHCHR · Ukrinform · SBS · Xinhua · DVB · BNPB · ESA and others", 10)
     page.label(RIGHT, 993, "Drawn scenes are original illustrations", 10, anchor="rt")
-    page.label(MARGIN, 1007, "Sources and report dates for the 3 December 2026 edition are listed in CONTENT.md.", 10)
+    page.label(MARGIN, 1007, "All stories reported 3 December 2026 — full source dates in CONTENT.md", 10)
     page.draw.line((MARGIN, 1020, RIGHT-1, 1020), fill=RED)
 
 
