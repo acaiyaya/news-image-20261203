@@ -4,6 +4,8 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date, time
 from functools import cache
+from itertools import combinations
+from math import hypot
 from pathlib import Path
 import re
 
@@ -43,16 +45,16 @@ PLACES = {
     1: ("Kyiv", 30.52, 50.45, (-5, -17)),
     2: ("Beijing", 116.41, 39.90, (10, -14)),
     3: ("Beirut", 35.50, 33.89, (20, -2)),
-    4: ("Sumatra", 98.67, 3.59, (16, 22)),
+    4: ("Sumatra (Aceh)", 96.21, 4.70, (16, 22)),
     5: ("Colombo", 79.86, 6.93, (-9, 22)),
-    6: ("Bangkok", 100.50, 13.76, (22, 4)),
+    6: ("Surat Thani", 99.33, 9.14, (28, 1)),
     7: ("Yangon", 96.17, 16.87, (4, -8)),
     8: ("Nouakchott", -15.98, 18.07, (-21, -5)),
     9: ("Washington", -77.04, 38.91, (0, 12)),
     10: ("Gaza", 34.47, 31.50, (2, 16)),
     11: ("Ankara", 32.85, 39.93, (-21, 0)),
     12: ("New Delhi", 77.21, 28.61, (2, -24)),
-    13: ("Dakar", -17.45, 14.69, (-17, 18)),
+    13: ("Moscow", 37.62, 55.76, (15, -13)),
     14: ("Islamabad", 73.05, 33.68, (-20, -15)),
 }
 CONTINENTS = (
@@ -467,6 +469,7 @@ def draw_map(page):
         page.draw.polygon([project(lon, lat) for lon, lat in coastline], fill=land, outline=shore)
 
     dots = []
+    radius = 11
     for number, (place, lon, lat, (dx, dy)) in PLACES.items():
         px, py = project(lon, lat)
         x, y = px+dx, py+dy
@@ -478,8 +481,11 @@ def draw_map(page):
         legend_y = 410 + row*14
         page.label(legend_x, legend_y, f"{number:02d}", 10, kind="number", fill=RED)
         page.label(legend_x+23, legend_y, place, 12, width=149)
+    for (number, x, y), (other, other_x, other_y) in combinations(dots, 2):
+        if hypot(x-other_x, y-other_y) <= 2*radius:
+            raise ValueError(f"Map markers {number:02d} and {other:02d} overlap")
     for number, x, y in dots:
-        page.draw.ellipse((x-11, y-11, x+11, y+11), fill=RED, outline=PAPER, width=1)
+        page.draw.ellipse((x-radius, y-radius, x+radius, y+radius), fill=RED, outline=PAPER, width=1)
         page.label(x, y-4, f"{number:02d}", 12, kind="number", fill="#FFFFFF", anchor="mt")
     page.draw.line((left, bottom, right-1, bottom), fill=RULE)
 
@@ -564,7 +570,7 @@ def timeline(page, events):
 def footer(page):
     page.label(MARGIN, 993, "Reuters · AP · OHCHR · Ukrinform · SBS · Xinhua · DVB · BNPB · ESA and others", 10)
     page.label(RIGHT, 993, "Drawn scenes are original illustrations", 10, anchor="rt")
-    page.label(MARGIN, 1007, "All stories reported 3 December 2026 — full source dates in CONTENT.md", 10)
+    page.label(MARGIN, 1007, "3 December 2026 edition · Full source dates in CONTENT.md", 10)
     page.draw.line((MARGIN, 1020, RIGHT-1, 1020), fill=RED)
 
 
